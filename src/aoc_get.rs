@@ -1,5 +1,9 @@
-use reqwest::header::COOKIE;
+use reqwest::{
+    Client,
+    header::{COOKIE, HeaderValue},
+};
 use serde::Deserialize;
+use std::cmp::Reverse;
 use std::collections::HashMap;
 
 #[derive(Deserialize, Debug)]
@@ -18,59 +22,23 @@ pub struct Leaderboard {
     pub members: Vec<Member>,
 }
 
-pub enum FetchError {
-    Reqwest(reqwest::Error),
-    JsonParse(serde_json::Error),
-}
-
 pub async fn fetch_leaderboard(
+    client: &Client,
     lb_id: u32,
-    year: u16,
-    session: String,
-) -> Result<Leaderboard, FetchError> {
-    let url = format!(
-        "https://adventofcode.com/{}/leaderboard/private/view/{}.json",
-        year, lb_id
-    );
-    let cookie = format!("session={}", session);
+    year: i32,
+    session_cookie: &HeaderValue,
+) -> Result<Leaderboard, reqwest::Error> {
+    let url = format!("https://adventofcode.com/{year}/leaderboard/private/view/{lb_id}.json");
+    let leaderboard = client
+        .get(url)
+        .header(COOKIE, session_cookie.clone())
+        .send()
+        .await?
+        .error_for_status()?
+        .json::<ParseLeaderboard>()
+        .await?;
 
-    let client = reqwest::Client::new();
-    let result = client.get(&url).header(COOKIE, cookie).send().await;
-
-    let response = match result {
-        Ok(res) => res,
-        Err(err) => {
-            println!("{:?}", err);
-            return Err(FetchError::Reqwest(err));
-        }
-    };
-
-    // Get json from response
-    let json = match response.text().await {
-        Ok(json) => json,
-        Err(err) => {
-            println!("{:?}", err);
-            return Err(FetchError::Reqwest(err));
-        }
-    };
-
-    // Parse json
-    let leaderboard: ParseLeaderboard = match serde_json::from_str(&json) {
-        Ok(lb) => lb,
-        Err(err) => {
-            println!("{:?}", err);
-            return Err(FetchError::JsonParse(err));
-        }
-    };
-
-    let mut members: Vec<Member> = leaderboard.members.into_values().collect();
-
-    members.sort_by_key(|x| x.local_score);
-    members.reverse();
-
-    let lb: Leaderboard = Leaderboard {
-        members,
-    };
-
-    Ok(lb)
+    let mut members: Vec<_> = leaderboard.members.into_values().collect();
+    members.sort_by_key(|member| Reverse(member.local_score));
+    Ok(Leaderboard { members })
 }
