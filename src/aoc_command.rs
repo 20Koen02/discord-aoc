@@ -88,6 +88,6 @@ pub async fn aoc_command(
         .join("\n");
 
     format!(
-        "**\\🎁 \\🎅 \\🌟 Advent of Code Leaderboard {year} \\☃️ \\🎄 \\❄️**\n*https://adventofcode.com/{year}/leaderboard/private/view/{lb_id}*```{leaderboard}```*Created with \\❤️ by Koen02*"
+        "**\\🎁 \\🎅 \\🌟 Advent of Code Leaderboard {year} \\☃️ \\🎄 \\❄️**\n*https://adventofcode.com/{year}/leaderboard/private/view/{lb_id}*\n```\n{leaderboard}\n```\n*Created with \\❤️ by Koen02*"
     )
 }
